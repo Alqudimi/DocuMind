@@ -1,0 +1,10 @@
+
+transformers
+tree-sitter
+tree-sitter-languages
+pydantic
+fastapi
+uvicorn
+click
+
+
