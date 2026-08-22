@@ -3,14 +3,13 @@
 وحدة إدارة النماذج اللغوية الكبيرة (LLMs)
 """
 
-import os
-import json
 from pathlib import Path
-from typing import Dict, Optional, Any
-from transformers import AutoTokenizer, AutoModelForSeq2SeqLM, pipeline
-import torch
+from typing import Any
 
-from config.settings import SUPPORTED_MODELS, MODELS_DIR
+import torch
+from transformers import AutoModelForSeq2SeqLM, AutoTokenizer, pipeline
+
+from config.settings import MODELS_DIR, SUPPORTED_MODELS
 
 
 class ModelManager:
@@ -23,7 +22,7 @@ class ModelManager:
         self.models_dir = Path(MODELS_DIR)
         self.models_dir.mkdir(exist_ok=True)
         
-    def list_available_models(self) -> Dict[str, Dict[str, str]]:
+    def list_available_models(self) -> dict[str, dict[str, str]]:
         """إرجاع قائمة بالنماذج المتاحة"""
         return SUPPORTED_MODELS
     
@@ -67,7 +66,7 @@ class ModelManager:
             print(f"تم تنزيل النموذج {model_info['name']} بنجاح")
             return True
             
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             print(f"خطأ في تنزيل النموذج: {e}")
             return False
     
@@ -98,11 +97,11 @@ class ModelManager:
             print(f"تم تحميل النموذج {SUPPORTED_MODELS[model_key]['name']} بنجاح")
             return True
             
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             print(f"خطأ في تحميل النموذج: {e}")
             return False
     
-    def generate_docstring(self, code_snippet: str, context: Dict[str, Any]) -> str:
+    def generate_docstring(self, code_snippet: str, context: dict[str, Any]) -> str:
         """توليد docstring للكود المعطى"""
         if not self.current_pipeline:
             return "خطأ: لم يتم تحميل أي نموذج"
@@ -127,10 +126,10 @@ class ModelManager:
             
             return docstring
             
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             return f"خطأ في توليد التوثيق: {e}"
     
-    def _create_prompt(self, code_snippet: str, context: Dict[str, Any]) -> str:
+    def _create_prompt(self, code_snippet: str, context: dict[str, Any]) -> str:
         """إنشاء prompt للنموذج"""
         function_name = context.get('name', 'unknown')
         parameters = context.get('parameters', [])
@@ -158,14 +157,12 @@ Docstring:"""
             docstring = generated_text.strip()
         
         # تنظيف إضافي
-        if docstring.startswith('"""'):
-            docstring = docstring[3:]
-        if docstring.endswith('"""'):
-            docstring = docstring[:-3]
+        docstring = docstring.removeprefix('"""')
+        docstring = docstring.removesuffix('"""')
             
         return docstring.strip()
     
-    def get_model_info(self) -> Optional[Dict[str, str]]:
+    def get_model_info(self) -> dict[str, str] | None:
         """الحصول على معلومات النموذج المحمل حالياً"""
         if not self.current_model:
             return None
