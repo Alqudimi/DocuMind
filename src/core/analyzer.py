@@ -16,16 +16,22 @@ from config.settings import SUPPORTED_LANGUAGES
 class CodeElement:
     """فئة تمثل عنصر في الكود (دالة، كلاس، إلخ)"""
     
-    def __init__(self, name: str, element_type: str, start_line: int, end_line: int):
+    def __init__(self, name: str, element_type: str, start_line: int, end_line: int, 
+                 parameters: List = None, return_type: str = None, docstring: str = None,
+                 exceptions: List = None, code: str = "", parent: Any = None):
         self.name = name
         self.element_type = element_type  # function, class, method
         self.start_line = start_line
         self.end_line = end_line
-        self.parameters = []
-        self.return_type = None
-        self.docstring = None
-        self.code = ""
-        self.parent = None
+        self.parameters = parameters if parameters is not None else []
+        self.return_type = return_type
+        self.docstring = docstring
+        self.exceptions = exceptions if exceptions is not None else []
+        self.code = code
+        self.parent = parent
+    
+    def __str__(self):
+        return f"CodeElement(name={self.name}, type={self.element_type}, line={self.start_line})"
 
 
 class PythonAnalyzer:
@@ -95,6 +101,17 @@ class PythonAnalyzer:
         # استخراج نوع الإرجاع
         if node.returns:
             element.return_type = ast.unparse(node.returns)
+        
+        # استخراج الاستثناءات المرفوعة
+        for subnode in ast.walk(node):
+            if isinstance(subnode, ast.Raise):
+                if subnode.exc:
+                    if isinstance(subnode.exc, ast.Call):
+                        exc_name = ast.unparse(subnode.exc.func)
+                    else:
+                        exc_name = ast.unparse(subnode.exc)
+                    if exc_name not in element.exceptions:
+                        element.exceptions.append(exc_name)
         
         # استخراج الـ docstring الحالي
         if (node.body and isinstance(node.body[0], ast.Expr) 
@@ -289,6 +306,8 @@ class CodeAnalyzer:
             "parameters": [param["name"] for param in element.parameters],
             "parameter_details": element.parameters,
             "return_type": element.return_type,
+            "exceptions": element.exceptions,
+            "docstring": element.docstring,
             "has_docstring": element.docstring is not None,
             "current_docstring": element.docstring,
             "code": element.code,
