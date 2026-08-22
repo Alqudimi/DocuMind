@@ -115,6 +115,12 @@ class DocstringGenerator:
             
             if return_type and return_type != "None":
                 description += f"\nالإرجاع:\n    {return_type}: وصف القيمة المرجعة"
+            
+            exceptions = context.get("exceptions", [])
+            if exceptions:
+                description += f"\n\nالاستثناءات:\n"
+                for exc in exceptions:
+                    description += f"    {exc}: وصف الاستثناء\n"
         
         elif element_type == "class":
             description = f"وصف الكلاس {name}"
@@ -143,7 +149,7 @@ class DocstringGenerator:
             "description": content,
             "args": self._format_args(context.get("parameter_details", []), template_style),
             "returns": context.get("return_type", "None"),
-            "raises": "",  # يمكن تطويره لاحقاً
+            "raises": self._format_exceptions(context.get("exceptions", []), template_style),
             "attributes": "",  # للكلاسات
             "params": self._format_params_jsdoc(context.get("parameter_details", [])),
             "return_description": "وصف القيمة المرجعة"
@@ -185,6 +191,24 @@ class DocstringGenerator:
             formatted_params.append(f" * @param {{{param_type}}} {param_name} - وصف المعامل")
         
         return "\n".join(formatted_params)
+    
+    def _format_exceptions(self, exceptions: List[str], template_style: str) -> str:
+        """تنسيق الاستثناءات للقوالب"""
+        if not exceptions:
+            return ""
+        
+        if template_style == "google":
+            formatted_excs = []
+            for exc in exceptions:
+                formatted_excs.append(f"    {exc}: وصف الاستثناء")
+            return "\n".join(formatted_excs)
+        elif template_style == "jsdoc":
+            formatted_excs = []
+            for exc in exceptions:
+                formatted_excs.append(f" * @throws {{{exc}}} - وصف الاستثناء")
+            return "\n".join(formatted_excs)
+        
+        return ", ".join(exceptions)
     
     def _detect_language_from_file(self, file_path: str) -> str:
         """تحديد لغة البرمجة من مسار الملف"""
