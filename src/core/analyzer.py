@@ -4,11 +4,10 @@
 """
 
 import ast
-import re
 from pathlib import Path
-from typing import Dict, List, Any, Optional, Union
-from tree_sitter import Language, Parser
-from tree_sitter_languages import get_language, get_parser
+from typing import Any
+
+from tree_sitter_languages import get_parser
 
 from config.settings import SUPPORTED_LANGUAGES
 
@@ -16,16 +15,21 @@ from config.settings import SUPPORTED_LANGUAGES
 class CodeElement:
     """فئة تمثل عنصر في الكود (دالة، كلاس، إلخ)"""
     
-    def __init__(self, name: str, element_type: str, start_line: int, end_line: int):
+    def __init__(self, name: str, element_type: str, start_line: int, end_line: int, 
+                 parameters: list[dict[str, str]] | None = None, return_type: str | None = None, 
+                 docstring: str | None = None, code: str = ""):
         self.name = name
         self.element_type = element_type  # function, class, method
         self.start_line = start_line
         self.end_line = end_line
-        self.parameters = []
-        self.return_type = None
-        self.docstring = None
-        self.code = ""
+        self.parameters = parameters or []
+        self.return_type = return_type
+        self.docstring = docstring
+        self.code = code
         self.parent = None
+    
+    def __str__(self):
+        return f"<CodeElement name={self.name} type={self.element_type} lines={self.start_line}-{self.end_line}>"
 
 
 class PythonAnalyzer:
@@ -34,7 +38,7 @@ class PythonAnalyzer:
     def __init__(self):
         self.parser = get_parser("python")
     
-    def analyze_file(self, file_path: Union[str, Path]) -> List[CodeElement]:
+    def analyze_file(self, file_path: str | Path) -> list[CodeElement]:
         """تحليل ملف Python وإرجاع قائمة بالعناصر"""
         file_path = Path(file_path)
         
@@ -65,11 +69,11 @@ class PythonAnalyzer:
             
             return elements
             
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             print(f"خطأ في تحليل الملف {file_path}: {e}")
             return []
     
-    def _analyze_function(self, node: ast.FunctionDef, content: str, parent: Optional[CodeElement] = None) -> CodeElement:
+    def _analyze_function(self, node: ast.FunctionDef, content: str, parent: CodeElement | None = None) -> CodeElement:
         """تحليل دالة Python"""
         element = CodeElement(
             name=node.name,
@@ -136,7 +140,7 @@ class JavaScriptAnalyzer:
     def __init__(self):
         self.parser = get_parser("javascript")
     
-    def analyze_file(self, file_path: Union[str, Path]) -> List[CodeElement]:
+    def analyze_file(self, file_path: str | Path) -> list[CodeElement]:
         """تحليل ملف JavaScript وإرجاع قائمة بالعناصر"""
         file_path = Path(file_path)
         
@@ -154,11 +158,11 @@ class JavaScriptAnalyzer:
             
             return elements
             
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             print(f"خطأ في تحليل الملف {file_path}: {e}")
             return []
     
-    def _traverse_tree(self, node, content: str, elements: List[CodeElement]):
+    def _traverse_tree(self, node, content: str, elements: list[CodeElement]):
         """التنقل عبر شجرة التحليل النحوي"""
         if node.type == "function_declaration":
             element = self._analyze_js_function(node, content)
@@ -239,7 +243,7 @@ class CodeAnalyzer:
             "javascript": JavaScriptAnalyzer()
         }
     
-    def analyze_file(self, file_path: Union[str, Path]) -> List[CodeElement]:
+    def analyze_file(self, file_path: str | Path) -> list[CodeElement]:
         """تحليل ملف كود وإرجاع قائمة بالعناصر"""
         file_path = Path(file_path)
         
@@ -253,7 +257,7 @@ class CodeAnalyzer:
         analyzer = self.analyzers[language]
         return analyzer.analyze_file(file_path)
     
-    def analyze_directory(self, directory_path: Union[str, Path]) -> Dict[str, List[CodeElement]]:
+    def analyze_directory(self, directory_path: str | Path) -> dict[str, list[CodeElement]]:
         """تحليل مجلد كامل وإرجاع قاموس بالملفات والعناصر"""
         directory_path = Path(directory_path)
         results = {}
@@ -262,7 +266,7 @@ class CodeAnalyzer:
             return results
         
         # البحث عن جميع الملفات المدعومة
-        for language, config in SUPPORTED_LANGUAGES.items():
+        for config in SUPPORTED_LANGUAGES.values():
             for extension in config["extensions"]:
                 for file_path in directory_path.rglob(f"*{extension}"):
                     elements = self.analyze_file(file_path)
@@ -271,7 +275,7 @@ class CodeAnalyzer:
         
         return results
     
-    def _detect_language(self, file_path: Path) -> Optional[str]:
+    def _detect_language(self, file_path: Path) -> str | None:
         """تحديد لغة البرمجة من امتداد الملف"""
         extension = file_path.suffix.lower()
         
@@ -281,7 +285,7 @@ class CodeAnalyzer:
         
         return None
     
-    def get_element_context(self, element: CodeElement) -> Dict[str, Any]:
+    def get_element_context(self, element: CodeElement) -> dict[str, Any]:
         """الحصول على سياق العنصر لتوليد التوثيق"""
         return {
             "name": element.name,
@@ -290,6 +294,7 @@ class CodeAnalyzer:
             "parameter_details": element.parameters,
             "return_type": element.return_type,
             "has_docstring": element.docstring is not None,
+            "docstring": element.docstring,
             "current_docstring": element.docstring,
             "code": element.code,
             "start_line": element.start_line,
